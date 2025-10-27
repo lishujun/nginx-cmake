@@ -296,35 +296,75 @@ set(nginx_SOURCES ${common_SOURCES} ${platform_SOURCES})
 # 创建可执行文件
 add_executable(nginx ${nginx_SOURCES})
 
-# 使用变量从父作用域获取正确的库路径
-target_link_libraries(nginx
-    PRIVATE
-    # 系统库
-    kernel32.lib user32.lib advapi32.lib ws2_32.lib gdi32.lib crypt32.lib
-    
-    # 直接使用变量
-    "$<$<CONFIG:Debug>:${PCRE_LIBRARIES_DEBUG}>$<$<NOT:$<CONFIG:Debug>>:${PCRE_LIBRARIES_RELEASE}>"
-    "$<$<CONFIG:Debug>:${ZLIB_LIBRARIES_DEBUG}>$<$<NOT:$<CONFIG:Debug>>:${ZLIB_LIBRARIES_RELEASE}>"
-    ${OPENSSL_LIBRARIES}
-)
 
-# 链接选项
-target_link_options(nginx PRIVATE
-    /NODEFAULTLIB:libcmt.lib
-    /NODEFAULTLIB:libcmtd.lib
-    /NODEFAULTLIB:msvcrt.lib
-    /ignore:4217
-    /ignore:4286
-)
+if(MSVC)
 
-# 编译器选项
-target_compile_options(nginx PRIVATE
-    /W3
-    /wd4996
-    /wd4055
-    /wd4152
-    /wd4204
-)
+	target_link_libraries(nginx
+		PRIVATE
+		# 系统库
+		kernel32.lib user32.lib advapi32.lib ws2_32.lib gdi32.lib crypt32.lib
+		
+		# 直接使用变量
+		"$<$<CONFIG:Debug>:${PCRE_LIBRARIES_DEBUG}>$<$<NOT:$<CONFIG:Debug>>:${PCRE_LIBRARIES_RELEASE}>"
+		"$<$<CONFIG:Debug>:${ZLIB_LIBRARIES_DEBUG}>$<$<NOT:$<CONFIG:Debug>>:${ZLIB_LIBRARIES_RELEASE}>"
+		${OPENSSL_LIBRARIES}
+	)
+
+	target_link_options(nginx PRIVATE
+		/NODEFAULTLIB:libcmt.lib
+		/NODEFAULTLIB:libcmtd.lib
+		/NODEFAULTLIB:msvcrt.lib
+		/ignore:4217
+		/ignore:4286
+	)
+
+	target_compile_options(nginx PRIVATE
+		/W3
+		/wd4996
+		/wd4055
+		/wd4152
+		/wd4204
+	)
+
+else()
+    # 根据构建模式选择库文件名
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+        target_link_libraries(nginx PRIVATE
+            "${CMAKE_BINARY_DIR}/lib/libpcred.a"       # 直接指定绝对路径
+            "${CMAKE_BINARY_DIR}/lib/libpcreposixd.a"
+            "${CMAKE_BINARY_DIR}/lib/libzlibstatic.a"  # 使用静态版zlib
+            "${CMAKE_BINARY_DIR}/lib/libssl.a"
+            "${CMAKE_BINARY_DIR}/lib/libcrypto.a"
+            -lkernel32 -luser32 -ladvapi32 -lws2_32 -lgdi32 -lcrypt32
+        )
+    else()
+        target_link_libraries(nginx PRIVATE
+            "${CMAKE_BINARY_DIR}/lib/libpcre.a"       # 直接指定绝对路径
+            "${CMAKE_BINARY_DIR}/lib/libpcreposix.a"
+            "${CMAKE_BINARY_DIR}/lib/libzlibstatic.a"  # 使用静态版zlib
+            "${CMAKE_BINARY_DIR}/lib/libssl.a"
+            "${CMAKE_BINARY_DIR}/lib/libcrypto.a"
+            -lkernel32 -luser32 -ladvapi32 -lws2_32 -lgdi32 -lcrypt32
+        )
+    endif()
+
+
+	# 链接选项
+	target_link_options(nginx PRIVATE
+		-static  # 如果需要静态链接
+	)
+
+	# 编译器选项
+	target_compile_options(nginx PRIVATE	
+		-Wall
+		-Wextra
+		-Wno-deprecated-declarations  # 相当于 MSVC 的 /wd4996
+		-Wno-conversion               # 类似 /wd4055
+		-Wno-pedantic                 # 放宽严格标准检查
+	)
+
+endif()
+
 
 # 安装目标
 install(TARGETS nginx DESTINATION ${NGINX_INSTALL_DIR})

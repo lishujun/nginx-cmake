@@ -1,6 +1,8 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.15)
 
 project(nginx C)
+
+set(CMAKE_EXE_LINKER_FLAGS "-static")
 
 # 设置cmake模块路径
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
@@ -76,4 +78,33 @@ if(MSVC)
         $<$<CONFIG:Debug>:/MDd>
         $<$<NOT:$<CONFIG:Debug>>:/MD>
     )
+endif()
+
+
+# 确保构建目录的lib文件夹存在
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+
+# 复制openssl静态库文件到构建目录 - 在配置阶段执行
+if(MSVC)
+
+	execute_process(
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			${NGINX_OPENSSL_DIR}/lib/libssl.lib
+			${CMAKE_BINARY_DIR}/lib/libssl.lib
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			${NGINX_OPENSSL_DIR}/lib/libcrypto.lib
+			${CMAKE_BINARY_DIR}/lib/libcrypto.lib
+	)
+	
+else()
+
+	execute_process(
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			${NGINX_OPENSSL_DIR}/lib/libssl.a
+			${CMAKE_BINARY_DIR}/lib/libssl.a
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			${NGINX_OPENSSL_DIR}/lib/libcrypto.a
+			${CMAKE_BINARY_DIR}/lib/libcrypto.a
+	)
+	
 endif()
